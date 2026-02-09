@@ -1,11 +1,9 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:8.0
     environment:
       - MYSQL_ROOT_PASSWORD=mysql_root_password
-      - MYSQL_DATABASE=test_db
+      - MYSQL_DATABASE=source_db_mysql
     volumes:
       - ./mysql/my.cnf:/etc/mysql/conf.d/my.cnf
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -25,25 +23,51 @@ services:
       - postgres
     environment:
       - PYTHONUNBUFFERED=1
-    # No ports exposed
-
-  canal:
-    image: canal/canal-server:v1.1.7
-    depends_on:
-      - mysql
-    volumes:
-      - ./canal/canal.properties:/home/admin/canal-server/conf/canal.properties
-      - ./canal/instance.properties:/home/admin/canal-server/conf/example/instance.properties
-      - ./canal/logs:/home/admin/canal-server/logs
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
   debezium:
-    image: debezium/server:2.4
+    image: quay.io/debezium/connect:3.4
+    container_name: debezium
+    ports:
+      - "8083:8083"
     depends_on:
       - postgres
-    volumes:
-      - ./debezium/application.properties:/debezium/conf/application.properties
-      - ./debezium/data:/debezium/data
+      - mysql
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    environment:
+      # Kafka Connection (Using your external Kafka on port 9094)
+      - BOOTSTRAP_SERVERS=host.docker.internal:9094
+      - GROUP_ID=debezium-cluster
+
+      # Internal Storage Topics (Must be unique if multiple clusters exist)
+      - CONFIG_STORAGE_TOPIC=connect_configs
+      - OFFSET_STORAGE_TOPIC=connect_offsets
+      - STATUS_STORAGE_TOPIC=connect_statuses
+
+      #  # Replication Factors (Set to 1 since you likely have a single-node Kafka)
+      - CONFIG_STORAGE_REPLICATION_FACTOR=1
+      - OFFSET_STORAGE_REPLICATION_FACTOR=1
+      - STATUS_STORAGE_REPLICATION_FACTOR=1
+
+      # Converters (Using JSON for simplicity)
+      - KEY_CONVERTER=org.apache.kafka.connect.json.JsonConverter
+      - VALUE_CONVERTER=org.apache.kafka.connect.json.JsonConverter
+      - KEY_CONVERTER_SCHEMAS_ENABLE=false
+      - VALUE_CONVERTER_SCHEMAS_ENABLE=false
+  # This temporary service waits for Debezium to start and then posts the config
+  #configurator:
+  #  image: curlimages/curl:latest
+  #  depends_on:
+  #    - debezium
+  #  volumes:
+  #    - ./connector.json:/connector.json
+  #  command: >
+  #    /bin/sh -c "
+  #      echo 'Waiting for Debezium Connect to start...';
+  #      while [ $$(curl -s -o /dev/null -w %{http_code} http://debezium:8083/) -ne 200 ]; do 
+  #        sleep 5; 
+  #      done;
+  #      echo 'Debezium is up! Registering Connector...';
+  #      curl -X POST -H 'Content-Type: application/json' --data @/connector.json http://debezium:8083/connectors/
+  #    "
+  # --- DEBEZIUM SECTION END ---

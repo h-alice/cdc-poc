@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   kafka:
     image: apache/kafka:4.1.1
@@ -18,7 +16,6 @@ services:
       - KAFKA_ADVERTISED_LISTENERS=EXTERNAL://localhost:9092,INTERNAL://kafka:29092,CDC://host.docker.internal:9094
       - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CDC:PLAINTEXT
       - KAFKA_INTER_BROKER_LISTENER_NAME=INTERNAL
-
       # Replication settings
       - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
       - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
@@ -37,9 +34,8 @@ services:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - GROUP_ID=python-group
     restart: always
+    volumes:
+      - ./output:/app/output
 
 volumes:
   kafka_data:
-
-    # Exposed Ports Documentation:
-    # 9092: Kafka Broker. Exposed to allow CDC tools (Canal/Debezium) running in the separate 'Source' Isolation env to push data.

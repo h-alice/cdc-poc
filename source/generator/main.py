@@ -9,7 +9,7 @@ def get_mysql_connection():
         host='mysql',
         user='root',
         password='mysql_root_password',
-        database='test_db'
+        database='source_db_mysql'
     )
 
 def get_postgres_connection():

@@ -1,0 +1,4 @@
+.DS_Store
+listener/rust-consumer/target/
+source/canal/logs/
+source/debezium/data/offsets.dat

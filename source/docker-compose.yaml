@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      - MYSQL_ROOT_PASSWORD=mysql_root_password
+      - MYSQL_DATABASE=test_db
+    volumes:
+      - ./mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  postgres:
+    image: postgres:16
+    environment:
+      - POSTGRES_PASSWORD=postgres_password
+    command: postgres -c wal_level=logical
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  generator:
+    build: ./generator
+    depends_on:
+      - mysql
+      - postgres
+    environment:
+      - PYTHONUNBUFFERED=1
+    # No ports exposed
+
+  canal:
+    image: canal/canal-server:v1.1.7
+    depends_on:
+      - mysql
+    volumes:
+      - ./canal/canal.properties:/home/admin/canal-server/conf/canal.properties
+      - ./canal/instance.properties:/home/admin/canal-server/conf/example/instance.properties
+      - ./canal/logs:/home/admin/canal-server/logs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  debezium:
+    image: debezium/server:2.4
+    depends_on:
+      - postgres
+    volumes:
+      - ./debezium/application.properties:/debezium/conf/application.properties
+      - ./debezium/data:/debezium/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

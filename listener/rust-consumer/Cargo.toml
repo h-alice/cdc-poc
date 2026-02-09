@@ -1,0 +1,11 @@
+[package]
+name = "rust-consumer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+rdkafka = { version = "0.36", features = ["cmake-build"] }
+tokio = { version = "1", features = ["full"] }
+
+log = "0.4"
+env_logger = "0.10"
